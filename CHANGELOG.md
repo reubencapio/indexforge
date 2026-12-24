@@ -4,6 +4,46 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-24
+
+### Added
+
+- `universe.exclude_tickers` (`UniverseBuilder.exclude_tickers`) leaves named
+  companies out, whatever the other rules say.
+- `BuildResult.relaxed_max_weight`, also in the JSON output and the table.
+- Python 3.13 and 3.14.
+- **Stored company details.** `CachedConnector` wraps a data source and keeps
+  each company's name, country, sector and description in a `CompanyStore`
+  (`SqliteCompanyStore` for a file, or your own). A screen then fetches details
+  only for companies it has not seen in the last seven days. Sizes, prices and
+  volumes are never read from the store. On the command line: `--cache FILE`.
+- The Yahoo screen keeps the sizes it already receives with each result
+  (`DataConnector.screened_quotes`), which is what makes stored details usable.
+- **Two more data sources**, each needing a free API key: Financial Modeling
+  Prep (`--source fmp`, `FMP_API_KEY`) and Finnhub (`--source finnhub`,
+  `FINNHUB_API_KEY`). See the README for what each can and cannot do.
+- `DataSourceError`, raised when a data source cannot answer.
+
+### Changed
+
+- A United Kingdom screen no longer considers foreign companies' secondary
+  London lines (codes like `0R2V.L`, and `.IL` depositary receipts). They were
+  about a third of the candidates of a Europe-wide screen and almost none are
+  UK companies.
+
+### Fixed
+
+- A maximum weight too low for the number of members no longer gives lopsided
+  weights. Three members with a 15% maximum came out at 42.5%, 42.5% and 15%;
+  they are now weighted equally, and the build says the maximum was relaxed.
+  Maximums that can be met are now met exactly.
+- A build no longer returns a wrong or empty index when Yahoo Finance limits
+  requests. Refused requests used to come back as companies with no country
+  and no size, which the rules then dropped, so the result depended on how
+  many requests got through. Requests are now retried after a wait, and the
+  build fails with `DataSourceError` if Yahoo keeps refusing or returns blank
+  answers for more than a few companies.
+
 ## [0.3.1] - 2026-10-12
 
 ### Fixed

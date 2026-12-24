@@ -238,3 +238,31 @@ class TestSectorCountryWeighting:
         # US weight should be capped
         us_weight = weights["AAPL"] + weights["MSFT"]
         assert us_weight <= 0.60 + 0.01
+
+
+class TestCapReachability:
+    """A cap is met exactly, or relaxed evenly when it cannot be."""
+
+    @staticmethod
+    def _weights(caps, max_weight):
+        members = [Constituent(ticker=t, market_cap=c) for t, c in caps.items()]
+        method = WeightingMethod.market_cap().with_cap(max_weight=max_weight).build()
+        return method.calculate_weights(members)
+
+    def test_unreachable_cap_gives_equal_weights(self):
+        weights = self._weights({"IQMX": 2557, "NA9": 968, "CRQ": 158}, 0.15)
+        assert weights == pytest.approx({"IQMX": 1 / 3, "NA9": 1 / 3, "CRQ": 1 / 3})
+
+    def test_reachable_cap_is_never_breached(self):
+        caps = {f"T{i}": 2.0**i for i in range(20)}
+        weights = self._weights(caps, 0.06)
+        assert max(weights.values()) <= 0.06 + 1e-9
+        assert sum(weights.values()) == pytest.approx(1.0)
+
+    def test_uncapped_members_keep_their_proportions(self):
+        weights = self._weights({"A": 90, "B": 6, "C": 4}, 0.5)
+        assert weights == pytest.approx({"A": 0.5, "B": 0.3, "C": 0.2})
+
+    def test_cap_of_exactly_one_nth(self):
+        weights = self._weights({"A": 5, "B": 3, "C": 1, "D": 1}, 0.25)
+        assert weights == pytest.approx(dict.fromkeys("ABCD", 0.25))

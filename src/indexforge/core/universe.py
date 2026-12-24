@@ -68,6 +68,9 @@ class Universe:
     # Specific tickers (for static universe)
     tickers: list[str] = field(default_factory=list)
 
+    # Companies left out by name, whatever the other rules say
+    exclude_tickers: list[str] = field(default_factory=list)
+
     # Find candidates by asking the data source which companies are listed in
     # `countries`, instead of from `tickers`.
     screen: bool = False
@@ -143,6 +146,8 @@ class Universe:
         # If tickers are specified, only allow those
         if self.tickers and c.ticker not in self.tickers:
             return "not in the ticker list"
+        if c.ticker in self.exclude_tickers:
+            return "excluded by name"
 
         # Country filtering
         if self.countries and c.country not in self.countries:
@@ -245,6 +250,7 @@ class Universe:
             "sectors": self.sectors,
             "exclude_sectors": self.exclude_sectors,
             "tickers": self.tickers,
+            "exclude_tickers": self.exclude_tickers,
             "screen": self.screen,
             "min_market_cap": self.min_market_cap,
             "max_market_cap": self.max_market_cap,
@@ -279,6 +285,7 @@ class UniverseBuilder:
         self._industries: list[str] = []
         self._exchanges: list[str] = []
         self._tickers: list[str] = []
+        self._exclude_tickers: list[str] = []
         self._screen: bool = False
         self._min_market_cap: float | None = None
         self._max_market_cap: float | None = None
@@ -363,6 +370,22 @@ class UniverseBuilder:
     def tickers(self, tickers: list[str]) -> "UniverseBuilder":
         """Set specific tickers (for static universe)."""
         self._tickers = tickers
+        return self
+
+    def exclude_tickers(self, tickers: list[str]) -> "UniverseBuilder":
+        """
+        Leave specific companies out, whatever the other rules say.
+
+        Example:
+            >>> universe = (Universe.builder()
+            ...     .screened()
+            ...     .countries([Country.GERMANY])
+            ...     .min_market_cap(1_000_000_000)
+            ...     .exclude_tickers(["SAP.DE"])
+            ...     .build()
+            ... )
+        """
+        self._exclude_tickers = [t.strip().upper() for t in tickers]
         return self
 
     def screened(self) -> "UniverseBuilder":
@@ -450,6 +473,7 @@ class UniverseBuilder:
             industries=self._industries,
             exchanges=self._exchanges,
             tickers=self._tickers,
+            exclude_tickers=self._exclude_tickers,
             screen=self._screen,
             min_market_cap=self._min_market_cap,
             max_market_cap=self._max_market_cap,

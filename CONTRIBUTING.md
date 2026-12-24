@@ -20,7 +20,7 @@ poetry run ruff check src tests examples
 poetry run mypy src/indexforge
 ```
 
-CI runs the same four checks on Python 3.10, 3.11 and 3.12.
+CI runs the same four checks on Python 3.10 to 3.14.
 
 ## Guidelines
 

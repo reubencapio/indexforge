@@ -268,3 +268,32 @@ class TestGetConstituents:
         result.index.get_constituents(AS_OF)
         result.index.get_constituents()
         assert market.calls == 1
+
+
+class TestExcludedTickersAndRelaxedCap:
+    RULES = {
+        "name": "Three members",
+        "identifier": "THREE",
+        "currency": "EUR",
+        "universe": {"tickers": ["AAA", "BBB", "TEL", "TINY"], "exclude_tickers": ["tiny"]},
+        "weighting": {"method": "market_cap", "max_weight": 0.15},
+    }
+
+    def test_named_company_is_left_out_with_a_reason(self, market):
+        result = build(self.RULES, as_of=AS_OF, connector=market)
+        assert [c.ticker for c in result.constituents] == ["AAA", "BBB", "TEL"]
+        assert result.exclusions["TINY"] == "excluded by name"
+
+    def test_relaxed_cap_is_reported(self, market):
+        result = build(self.RULES, as_of=AS_OF, connector=market)
+        assert [c.weight for c in result.constituents] == pytest.approx([1 / 3] * 3)
+        assert result.relaxed_max_weight == pytest.approx(1 / 3)
+
+    def test_cap_that_can_be_met_is_not_reported(self, market):
+        rules = {**self.RULES, "weighting": {"method": "market_cap", "max_weight": 0.5}}
+        assert build(rules, as_of=AS_OF, connector=market).relaxed_max_weight is None
+
+    def test_exclusions_must_be_tickers(self):
+        rules = {**self.RULES, "universe": {"tickers": ["AAA"], "exclude_tickers": "AAA"}}
+        with pytest.raises(SpecError, match="exclude_tickers"):
+            validate_spec(rules)

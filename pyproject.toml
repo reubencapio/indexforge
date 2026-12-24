@@ -1,11 +1,11 @@
 [project]
 name = "indexforge"
-version = "0.3.1"
+version = "0.4.0"
 description = "Build rules-based financial indices from a spec file, in Python or from the command line"
 authors = [{name = "Reuben Capio", email = "reuben@indexmaker.io"}]
 license = "AGPL-3.0-or-later"
 readme = "README.md"
-requires-python = ">=3.10,<3.13"
+requires-python = ">=3.10,<4"
 keywords = [
     "finance",
     "index",
@@ -26,6 +26,8 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Office/Business :: Financial :: Investment",
     "Typing :: Typed",
 ]

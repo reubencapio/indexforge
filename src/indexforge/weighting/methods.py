@@ -4,11 +4,21 @@ Weighting methods for index constituents.
 Defines how constituents are weighted within an index.
 """
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from indexforge.core.constituent import Constituent
 from indexforge.core.types import Factor, WeightingScheme
+
+logger = logging.getLogger(__name__)
+
+
+def lowest_reachable_cap(max_weight: float, members: int) -> float:
+    """The cap itself, or 1/n when n members at the cap would not reach 100%."""
+    if members < 1 or max_weight * members >= 1.0 - 1e-9:
+        return max_weight
+    return 1.0 / members
 
 
 @dataclass
@@ -236,32 +246,46 @@ class WeightingMethod:
 
         return weights
 
-    def _apply_single_cap(
-        self, weights: dict[str, float], max_weight: float, iterations: int = 10
-    ) -> dict[str, float]:
-        """Apply maximum weight cap with redistribution."""
-        for _ in range(iterations):
-            excess = 0.0
-            uncapped_weight = 0.0
-            uncapped_tickers = []
+    def _apply_single_cap(self, weights: dict[str, float], max_weight: float) -> dict[str, float]:
+        """
+        Hold every weight to the cap, sharing the excess among the rest by weight.
 
-            for ticker, weight in weights.items():
-                if weight > max_weight:
-                    excess += weight - max_weight
-                    weights[ticker] = max_weight
+        A cap below 1/n cannot be met: n members at the cap would not add up to
+        100%. The lowest cap that can be met is used instead, which is equal weight.
+        """
+        total = sum(weights.values())
+        if not weights or total <= 0:
+            return weights
+        weights = {ticker: weight / total for ticker, weight in weights.items()}
+
+        cap = lowest_reachable_cap(max_weight, len(weights))
+        if cap > max_weight:
+            logger.warning(
+                "A maximum weight of %.2f%% cannot be met by %d members; using %.2f%%",
+                max_weight * 100,
+                len(weights),
+                cap * 100,
+            )
+            return {ticker: cap for ticker in weights}
+
+        capped: set[str] = set()
+        result = dict(weights)
+        # Each pass caps at least one more member, so this ends within n passes.
+        while True:
+            over = {t for t, w in result.items() if t not in capped and w > cap + 1e-12}
+            if not over:
+                return result
+            capped |= over
+            free = {t: w for t, w in weights.items() if t not in capped}
+            free_total = sum(free.values())
+            remaining = 1.0 - cap * len(capped)
+            for ticker in result:
+                if ticker in capped:
+                    result[ticker] = cap
+                elif free_total > 0:
+                    result[ticker] = free[ticker] / free_total * remaining
                 else:
-                    uncapped_weight += weight
-                    uncapped_tickers.append(ticker)
-
-            if excess == 0 or not uncapped_tickers:
-                break
-
-            # Redistribute excess proportionally
-            for ticker in uncapped_tickers:
-                if uncapped_weight > 0:
-                    weights[ticker] += excess * (weights[ticker] / uncapped_weight)
-
-        return weights
+                    result[ticker] = remaining / len(free)
 
     def _apply_group_cap(
         self,
