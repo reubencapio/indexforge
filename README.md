@@ -20,7 +20,7 @@ It is the engine behind [IndexMaker](https://www.indexmaker.ai).
 pip install indexforge
 ```
 
-Python 3.10 to 3.12. Market data comes from Yahoo Finance by default, with no
+Python 3.10 or newer. Market data comes from Yahoo Finance by default, with no
 API key needed.
 
 ## Quick start
@@ -79,6 +79,7 @@ rebalancing:
 |---|---|---|
 | `universe` | `tickers` | The candidates, as Yahoo Finance symbols. Required unless `screen` is true. |
 | | `screen` | `true` to find candidates by rule instead. Needs `countries` and `min_market_cap`. |
+| | `exclude_tickers` | Leave these companies out, whatever the other rules say. |
 | | `countries`, `exclude_countries` | Keep or drop by country of domicile. |
 | | `sectors`, `exclude_sectors` | Keep or drop by sector. GICS and Yahoo names both work. |
 | | `min_market_cap`, `max_market_cap` | Size limits, in the index currency. |

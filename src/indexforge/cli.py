@@ -257,6 +257,12 @@ def _render(result: BuildResult, fmt: str) -> str:
                 f"{r['ticker']:<{width}}  {r['name'][:40]:<{names}}  "
                 f"{r['market_cap']:>20,.0f}  {r['weight']:>8.2%}{note}"
             )
+    if data["relaxed_max_weight"] is not None:
+        lines += [
+            "",
+            f"The maximum weight in the rules cannot be met by {len(rows)} members; "
+            f"{data['relaxed_max_weight']:.2%} was used instead.",
+        ]
     if data["unconverted"]:
         lines += ["", f"* Market cap not converted to {data['currency']} (no exchange rate):"]
         lines += [f"  {t} is in {c}" for t, c in data["unconverted"].items()]

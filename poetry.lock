@@ -2279,7 +2279,10 @@ librt = {version = ">=0.8.0", markers = "platform_python_implementation != \"PyP
 mypy_extensions = ">=1.0.0"
 pathspec = ">=1.0.0"
 tomli = {version = ">=1.1.0", markers = "python_version < \"3.11\""}
-typing_extensions = {version = ">=4.6.0", markers = "python_version < \"3.15\""}
+typing_extensions = [
+    {version = ">=4.6.0", markers = "python_version < \"3.15\""},
+    {version = ">=4.14.0", markers = "python_version >= \"3.15\""},
+]
 
 [package.extras]
 dmypy = ["psutil (>=4.0)"]
@@ -4984,5 +4987,5 @@ openbb = ["openbb"]
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.10,<3.13"
-content-hash = "6ca3f21a12c4fb840508b8590138d108c263520a2e26b0ab6ac2831936834095"
+python-versions = ">=3.10,<4"
+content-hash = "b0bfb7c37d174680d26926d79f50de7d642aa7182660bade5bd174827fbc4e9e"

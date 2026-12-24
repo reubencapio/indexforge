@@ -52,7 +52,7 @@ from indexforge.data.connectors.snapshot import RecordingConnector
 from indexforge.data.provider import DataProvider
 from indexforge.rebalancing.schedule import RebalancingSchedule
 from indexforge.selection.criteria import SelectionCriteria
-from indexforge.weighting.methods import WeightingMethod
+from indexforge.weighting.methods import WeightingMethod, lowest_reachable_cap
 
 SPEC_VERSION = 1
 
@@ -74,6 +74,7 @@ _TOP_LEVEL = {
 }
 _UNIVERSE = {
     "tickers",
+    "exclude_tickers",
     "screen",
     "countries",
     "exclude_countries",
@@ -110,6 +111,9 @@ class BuildResult:
     unconverted: dict[str, str] = field(default_factory=dict)
     #: Universe countries the data source has no exchange for, so did not search.
     unscreened: list[str] = field(default_factory=list)
+    #: The maximum weight used in place of the spec's, when too few companies
+    #: qualified for the spec's to be possible. None if it was applied as written.
+    relaxed_max_weight: float | None = None
     #: The exact market data used, replayable with SnapshotConnector.
     snapshot: dict[str, Any] = field(default_factory=dict)
 
@@ -137,6 +141,7 @@ class BuildResult:
             "exclusions": dict(sorted(self.exclusions.items())),
             "unconverted": dict(sorted(self.unconverted.items())),
             "unscreened": sorted(self.unscreened),
+            "relaxed_max_weight": self.relaxed_max_weight,
         }
 
 
@@ -237,6 +242,14 @@ def validate_spec(data: Any) -> dict[str, Any]:
             raise SpecError(f"'universe.tickers' lists {', '.join(duplicates)} more than once")
         clean_universe = {"tickers": tickers}
 
+    excluded = universe.get("exclude_tickers")
+    if excluded:
+        if not isinstance(excluded, list) or not all(
+            isinstance(t, str) and t.strip() for t in excluded
+        ):
+            raise SpecError("'universe.exclude_tickers' must be a list of ticker symbols")
+        clean_universe["exclude_tickers"] = sorted({t.strip().upper() for t in excluded})
+
     for key in ("countries", "exclude_countries"):
         if universe.get(key):
             clean_universe[key] = [
@@ -331,6 +344,8 @@ def index_from_spec(spec: dict[str, Any]) -> Index:
         universe.screened()
     else:
         universe.tickers(rules["tickers"])
+    if rules.get("exclude_tickers"):
+        universe.exclude_tickers(rules["exclude_tickers"])
     if rules.get("countries"):
         universe.countries(rules["countries"])
     if rules.get("exclude_countries"):
@@ -405,7 +420,8 @@ def build(
     """
     if isinstance(spec, (str, Path)):
         spec = load_spec(spec)
-    index = index_from_spec(spec)
+    index_spec = validate_spec(spec)
+    index = index_from_spec(index_spec)
 
     as_of = as_of or date.today().isoformat()
     _parse_date(as_of, "as_of")
@@ -421,6 +437,13 @@ def build(
     )
 
     constituents = index.get_constituents(as_of)
+
+    max_weight = index_spec["weighting"].get("max_weight")
+    relaxed = None
+    if max_weight is not None and index_spec["weighting"]["method"] != "equal_weight":
+        reachable = lowest_reachable_cap(max_weight, len(constituents))
+        relaxed = reachable if reachable > max_weight else None
+
     return BuildResult(
         index=index,
         constituents=constituents,
@@ -429,6 +452,7 @@ def build(
         exclusions=index.exclusions,
         unconverted=index.unconverted,
         unscreened=index.unscreened,
+        relaxed_max_weight=relaxed,
         snapshot=recorder.snapshot(),
     )
 
